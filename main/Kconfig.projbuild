@@ -1,0 +1,46 @@
+menu "s3_min_shell Configuration"
+
+config SHELL_WIFI_SSID
+    string "Wi-Fi SSID"
+    default "YOUR_SSID"
+    help
+        Wi-Fi SSID to connect to. Can be overridden by main/secrets.h.
+
+config SHELL_WIFI_PASSWORD
+    string "Wi-Fi Password"
+    default "YOUR_PASSWORD"
+    help
+        Wi-Fi password. Can be overridden by main/secrets.h.
+
+config SHELL_TCP_PORT
+    int "TCP port for shell server"
+    default 3333
+    range 1 65535
+    help
+        Port number for the remote shell TCP server.
+
+config LCD_WIDTH
+    int "LCD width (pixels)"
+    default 320
+    help
+        Logical width in pixels (after rotation). For landscape, use 320.
+
+config LCD_HEIGHT
+    int "LCD height (pixels)"
+    default 172
+    help
+        Logical height in pixels (after rotation). For landscape, use 172.
+
+config LCD_OFFSET_X
+    int "LCD column offset"
+    default 0
+    help
+        Column offset for ST7789 RAM addressing, if needed by your panel.
+
+config LCD_OFFSET_Y
+    int "LCD row offset"
+    default 34
+    help
+        Row offset for ST7789 RAM addressing, if needed by your panel.
+
+endmenu
