@@ -124,6 +124,9 @@ static void tcp_shell_task(void *pv)
         lcd_console_writeln("Client connected");
         const char *banner = "ESP32-S3 Shell. Type HELP. Live mode ON.\r\n";
         send(sock, banner, strlen(banner), 0);
+        // Low-latency typing
+        int one = 1;
+        setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
         char rx[256];
         bool live_mode = true;
         char cmd[256];
@@ -179,7 +182,23 @@ static void tcp_shell_task(void *pv)
                             else if (strncasecmp(arg, "OFF", 3) == 0) live_mode = false;
                             const char *ok = live_mode ? "OK LIVE ON\r\n" : "OK LIVE OFF\r\n";
                             send(sock, ok, strlen(ok), 0);
-                        } else if (strncasecmp(line, "MIRROR", 6) == 0) {
+                    } else if (strncasecmp(line, "ROT ", 4) == 0) {
+                        int angle = atoi(line + 4);
+                        if (angle == 0) {
+                            display_set_mirror(false, false);
+                            const char *ok = "OK ROT 0\r\n";
+                            send(sock, ok, strlen(ok), 0);
+                            display_flush();
+                        } else if (angle == 180) {
+                            display_set_mirror(true, true);
+                            const char *ok = "OK ROT 180\r\n";
+                            send(sock, ok, strlen(ok), 0);
+                            display_flush();
+                        } else {
+                            const char *err = "ERR usage: ROT 0|180\r\n";
+                            send(sock, err, strlen(err), 0);
+                        }
+                    } else if (strncasecmp(line, "MIRROR", 6) == 0) {
                             // MIRROR OFF | H | V | HV
                             const char *arg = line + 6;
                             while (*arg == ' ' || *arg == '\t') arg++;
@@ -200,9 +219,10 @@ static void tcp_shell_task(void *pv)
                                 goto after_cmd;
                             }
                             display_set_mirror(h, v);
-                            char resp[32];
-                            snprintf(resp, sizeof(resp), "OK MIRROR %s%s\r\n", h?"H":"", v?"V":"");
-                            send(sock, resp, strlen(resp), 0);
+                        char resp[32];
+                        snprintf(resp, sizeof(resp), "OK MIRROR %s%s\r\n", h?"H":"", v?"V":"");
+                        send(sock, resp, strlen(resp), 0);
+                        display_flush();
                     } else if (strncasecmp(line, "OFFSET ", 7) == 0) {
                         int x, y;
                         if (sscanf(line + 7, "%d %d", &x, &y) == 2) {
@@ -231,7 +251,8 @@ static void tcp_shell_task(void *pv)
                             "  HOME              - move cursor to (0,0)\r\n"
                             "  SCALE 1|1.5|2     - set font scale\r\n"
                             "  LIVE ON|OFF       - live per-keystroke display\r\n"
-                            "  MIRROR OFF|H|V|HV - mirror text horizontally/vertically\r\n"
+                                "  MIRROR OFF|H|V|HV - mirror text horizontally/vertically\r\n"
+                                "  ROT 0|180         - rotate orientation\r\n"
                             "  OFFSET x y        - set column/row start offsets\r\n"
                             "  INFO              - show current settings\r\n"
                             "Type text to display it live.\r\n";
@@ -252,7 +273,7 @@ after_cmd:
                     if (live_mode) { lcd_console_backspace(); }
                 } else if (ch >= 0x20 && ch < 0x7F) {
                     if (cmdlen < sizeof(cmd) - 1) cmd[cmdlen++] = (char)ch;
-                    if (live_mode) { lcd_console_putc((char)ch); display_flush(); }
+                    if (live_mode) { lcd_console_putc((char)ch); }
                 } else {
                     // ignore other control chars
                 }

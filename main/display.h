@@ -8,6 +8,7 @@ void display_init(void);
 void display_set_backlight(bool on);
 void display_clear(uint16_t color);
 void display_flush(void);
+void display_flush_region(int x, int y, int w, int h);
 void display_set_mirror(bool horiz, bool vert);
 void display_get_mirror(bool *horiz, bool *vert);
 void display_set_offsets(int x, int y);
@@ -25,6 +26,7 @@ int  lcd_console_rows(void);
 void lcd_console_backspace(void);
 void lcd_console_set_scale(float scale); // supports 1, 1.5, 2
 float lcd_console_get_scale(void);
+void lcd_console_flush_cell(int col, int row);
 
 // Color helpers (RGB565)
 static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {

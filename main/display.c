@@ -221,6 +221,35 @@ void display_flush(void)
     }
 }
 
+void display_flush_region(int x, int y, int w, int h)
+{
+    if (w <= 0 || h <= 0) return;
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x >= lcd_w || y >= lcd_h) return;
+    if (x + w > lcd_w) w = lcd_w - x;
+    if (y + h > lcd_h) h = lcd_h - y;
+    if (!linebuf) {
+        linebuf = (uint16_t *)heap_caps_malloc(lcd_w * sizeof(uint16_t), MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+        if (!linebuf) return;
+    }
+    for (int yy = 0; yy < h; ++yy) {
+        int dst_y = y + yy;
+        int src_y = mirror_v ? (lcd_h - 1 - dst_y) : dst_y;
+        const uint16_t *src_row = frame + src_y * lcd_w + x;
+        if (mirror_h) {
+            for (int xx = 0; xx < w; ++xx) {
+                linebuf[xx] = frame[src_y * lcd_w + (x + w - 1 - xx)];
+            }
+        } else {
+            memcpy(linebuf, src_row, w * sizeof(uint16_t));
+        }
+        st7789_set_addr_window(x, dst_y, x + w - 1, dst_y);
+        lcd_cmd(ST77XX_RAMWR);
+        lcd_data_chunks(linebuf, w * sizeof(uint16_t));
+    }
+}
+
 void lcd_console_init(void)
 {
     cols = lcd_w / cell_w();
@@ -258,7 +287,9 @@ void lcd_console_putc(char c)
         }
         return;
     }
-    draw_char_cell(cur_col, cur_row, c);
+    int dc = cur_col, dr = cur_row;
+    draw_char_cell(dc, dr, c);
+    lcd_console_flush_cell(dc, dr);
     cur_col++;
     if (cur_col >= cols) {
         cur_col = 0;
@@ -359,7 +390,7 @@ void lcd_console_backspace(void)
             frame[y * lcd_w + x] = color_bg;
         }
     }
-    display_flush();
+    display_flush_region(x0, y0, cw, ch);
 }
 
 static void set_scale_pair_for(float s)
@@ -385,6 +416,15 @@ void lcd_console_set_scale(float scale)
 float lcd_console_get_scale(void)
 {
     return (float)scale_num / (float)scale_den;
+}
+
+void lcd_console_flush_cell(int col, int row)
+{
+    int x0 = col * cell_w();
+    int y0 = row * cell_h();
+    int cw = cell_w();
+    int ch = cell_h();
+    display_flush_region(x0, y0, cw, ch);
 }
 
 void display_set_mirror(bool horiz, bool vert)

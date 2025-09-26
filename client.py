@@ -35,6 +35,7 @@ def main():
     host = args.host_opt or args.host or "192.168.10.6"
 
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
     s.connect((host, args.port))
 
     # Start receiver thread early to show banner promptly
